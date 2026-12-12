@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
 export type ImageUploadPanelProps = {
   beforeImgUrl: string | null;
@@ -32,20 +32,47 @@ export function ImageUploadPanel({
   onFileChange,
   onSubmit,
 }: ImageUploadPanelProps) {
-  // The label must point at the file input explicitly. Without htmlFor, a label activates its
-  // first labelable descendant, which is the Generate button (it comes before the input).
   const inputId = useId();
+  const usageId = useId();
+  const [usage, setUsage] = useState<number | null>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function readUsage() {
+      try {
+        const response = await fetch("/api/visualise/usage", { signal: controller.signal });
+        if (!response.ok) throw new Error("Usage request failed");
+        const { percentage } = await response.json();
+        if (!controller.signal.aborted) setUsage(percentage);
+      } catch {
+        if (!controller.signal.aborted) setUsage(null);
+      }
+    }
+    void readUsage();
+    return () => controller.abort();
+  }, []);
+
+  const usageLabel = usage === undefined
+    ? "Checking usage…"
+    : usage === null
+      ? "Usage temporarily unavailable"
+      : usage >= 100
+        ? "Monthly visualisation budget reached"
+        : `${usage}% of this month’s visualisation budget used`;
 
   return (
     <div className="flex flex-col gap-4">
       {/* Upload and generate controls */}
       <div>
 
-        <label htmlFor={inputId} className="group flex cursor-pointer flex-col items-center justify-center text-center">
+        <div className="group flex flex-col items-center justify-center text-center focus-within:outline focus-within:outline-offset-4">
 
          {/* min-h-0: as a flex item this box would otherwise grow to its content's natural height
              instead of keeping the 4:3 ratio, making it taller than the After panel. */}
          <div className="relative aspect-[4/3] min-h-0 w-full">
+            <label htmlFor={inputId} className="absolute inset-0 z-10 cursor-pointer rounded-2xl">
+              <span className="sr-only">{beforeImgUrl ? "Change photo" : "Upload your garden photo"}</span>
+            </label>
             {beforeImgUrl ? (
               <img
                 alt="Before garden photo"
@@ -104,6 +131,17 @@ export function ImageUploadPanel({
                     </svg>
                     Upload your garden photo
                   </span>
+                  <div className="relative z-20 flex max-w-full flex-col items-center gap-1 rounded-md bg-[#1f321d]/75 px-2 py-1 text-xs">
+                    <span id={usageId} role="status">{usageLabel}</span>
+                    {typeof usage === "number" && (
+                      <progress
+                        aria-labelledby={usageId}
+                        className="h-1.5 w-28 accent-[#f6d365]"
+                        value={usage}
+                        max={100}
+                      />
+                    )}
+                  </div>
                   <span className="hidden text-xs text-[#fbf5e8]/70 @md:block">
                     JPG or PNG
                   </span>
@@ -126,7 +164,7 @@ export function ImageUploadPanel({
             )}
 
             {error && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[#2f281e]/55 p-6">
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-[#2f281e]/55 p-6">
                 <p
                   role="alert"
                   className="rounded-2xl bg-[#e07b24] px-5 py-4 text-center text-base font-semibold leading-6 text-white shadow-xl"
@@ -137,12 +175,12 @@ export function ImageUploadPanel({
             )}
 
             {beforeImgUrl && (
-              <div className="absolute inset-x-0 bottom-5 z-10 flex justify-center">
+              <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={onSubmit}
-                  className={`${primaryPillClasses} ${torchHoverOnSelf} px-6 py-2.5 text-base hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100`}
+                  className={`${primaryPillClasses} ${torchHoverOnSelf} pointer-events-auto px-6 py-2.5 text-base hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100`}
                 >
                   {loading ? "Composing your garden..." : "Generate Garden"}
                 </button>
@@ -157,7 +195,7 @@ export function ImageUploadPanel({
             accept="image/*"
             onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
           />
-        </label>
+        </div>
       </div>
     
     </div>

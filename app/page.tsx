@@ -52,7 +52,7 @@ export default function Visualizer()
           const errorText = await response.text();
           console.error("Failure API call : ", response.status, errorText);
           setError(
-            response.status === 422 || response.status === 504
+            [422, 429, 504].includes(response.status)
               ? errorText
               : "Something went wrong. Please try again.",
           );

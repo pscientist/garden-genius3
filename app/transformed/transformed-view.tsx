@@ -7,7 +7,7 @@ import { BeforeAfterSlider } from "@/components/BeforeAfterSlider";
 import { GardenPlanPanel } from "@/components/GardenPlanPanel";
 import { ResultPanel } from "@/components/ResultPanel";
 import { readRememberedBeforeImage, SAMPLE_BEFORE_IMAGE } from "@/lib/beforeImage";
-import { pollJob, PollTimeoutError } from "@/lib/pollJob";
+import { pollJob, PollTimeoutError, VisualiseUnavailableError } from "@/lib/pollJob";
 
 const pageWidth =
   "mx-auto w-[min(100%-2rem,72rem)] sm:w-[min(100%-3rem,72rem)] lg:w-[min(100%-4rem,72rem)]";
@@ -189,7 +189,12 @@ export function TransformedView() {
             .then((output) => {
               if (!ignore) setTextTips(output);
             })
-            .catch((tipsError) => console.error("Tips job failed", tipsError)),
+            .catch((tipsError) => {
+              console.error("Tips job failed", tipsError);
+              if (!ignore && tipsError instanceof VisualiseUnavailableError) {
+                setError(tipsError.message);
+              }
+            }),
         ]);
       } catch (pollError) {
         if (ignore) return;
@@ -198,7 +203,7 @@ export function TransformedView() {
         pollController.abort();
         console.error("Polling failed", pollError);
         setError(
-          pollError instanceof PollTimeoutError
+          pollError instanceof PollTimeoutError || pollError instanceof VisualiseUnavailableError
             ? pollError.message
             : "Something went wrong. Please try again.",
         );

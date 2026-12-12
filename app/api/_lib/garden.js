@@ -95,10 +95,10 @@ export async function checkIsGarden({ beforeImageBase64, mimeType }) {
 }
 
 /**
- * Runs the garden check and maps the outcome to an error Response.
+ * Runs the garden check and maps the outcome to an error Response with a user-friendly message.
  * Returns null when the photo is a garden and generation can continue.
  */
-export async function rejectIfNotGarden({ beforeImageBase64, mimeType }) {
+export async function rejectIfNotGarden({ beforeImageBase64, mimeType, mapError }) {
     try {
         const { isGarden, reason } = await checkIsGarden({ beforeImageBase64, mimeType });
         console.log(`Garden check: ${isGarden} (${reason})`);
@@ -116,7 +116,7 @@ export async function rejectIfNotGarden({ beforeImageBase64, mimeType }) {
             return new Response(TIMEOUT_MESSAGE, { status: 504 });
         }
 
-        return new Response("failed", { status: 500 });
+        return mapError?.(error) ?? new Response("failed", { status: 500 });
     }
 
     return null;

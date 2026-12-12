@@ -5,6 +5,8 @@ export class PollTimeoutError extends Error {
   }
 }
 
+export class VisualiseUnavailableError extends Error {}
+
 type PollOptions = {
   intervalMs?: number;
   timeoutMs?: number;
@@ -49,9 +51,13 @@ export async function pollJob(
     }
 
     const res = await fetch(`/api/visualise/${jobId}`);
+    if (res.status === 429) throw new VisualiseUnavailableError(await res.text());
     if (!res.ok) throw new Error(`Status request failed (${res.status})`);
 
     const result: JobStatus = await res.json();
+    if (result.status === "unavailable" && result.error) {
+      throw new VisualiseUnavailableError(result.error);
+    }
 
     if (result.status === "completed" && result.output) {
       return result.output;

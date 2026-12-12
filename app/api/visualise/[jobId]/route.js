@@ -1,5 +1,6 @@
 import { openai } from "../../_lib/garden";
 import { fakeVisualiseEnabled, readFakeJob } from "../../_lib/fakeVisualise";
+import { visualiseErrorMessage, visualiseErrorResponse } from "../../_lib/visualiseErrors";
 
 // Polled by the browser every couple of seconds. Each call is a quick lookup,
 // so no serverless function ever waits on the slow image generation.
@@ -49,6 +50,8 @@ export async function GET(_request, { params }) {
 
         if (response.status === "failed") {
             console.error("Background job failed:", jobId, response.error);
+            const message = visualiseErrorMessage(response.error);
+            if (message) return Response.json({ status: "unavailable", error: message });
             return Response.json({ status: "failed", error: response.error?.message ?? "failed" });
         }
 
@@ -61,6 +64,6 @@ export async function GET(_request, { params }) {
             return new Response("Job not found", { status: 404 });
         }
 
-        return new Response("failed", { status: 500 }); // error
+        return visualiseErrorResponse(error) ?? new Response("failed", { status: 500 });
     }
 }

@@ -7,6 +7,7 @@ import {
     rejectIfNotGarden,
 } from "../_lib/garden";
 import { createFakeJobs, fakeVisualiseEnabled } from "../_lib/fakeVisualise";
+import { visualiseErrorResponse } from "../_lib/visualiseErrors";
 
 // Client polling: this route only validates the photo and *starts* the OpenAI jobs.
 // It returns job ids straight away; the browser then polls GET /api/visualise/[jobId].
@@ -68,7 +69,11 @@ export async function POST(request) {
 
     const { mimeType, base64: beforeImageBase64 } = upload;
 
-    const notGardenResponse = await rejectIfNotGarden({ beforeImageBase64, mimeType });
+    const notGardenResponse = await rejectIfNotGarden({
+        beforeImageBase64,
+        mimeType,
+        mapError: visualiseErrorResponse,
+    });
     if (notGardenResponse) return notGardenResponse;
 
     const imageUrl = `data:${mimeType};base64,${beforeImageBase64}`;
@@ -92,6 +97,6 @@ export async function POST(request) {
             return new Response(TIMEOUT_MESSAGE, { status: 504 });
         }
 
-        return new Response("failed", { status: 500 });
+        return visualiseErrorResponse(error) ?? new Response("failed", { status: 500 });
     }
 }
