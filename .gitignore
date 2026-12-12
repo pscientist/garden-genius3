@@ -21,6 +21,10 @@
 # production
 /build
 
+# local mockups and root-level image assets
+/screen_mockups/
+/*.png
+
 # misc
 .DS_Store
 *.pem

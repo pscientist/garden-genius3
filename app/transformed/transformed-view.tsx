@@ -177,6 +177,8 @@ export function TransformedView() {
     setTextTips(null);
     setError(null);
 
+    // Poll both jobs (by IDS like imageId, textId) in parallel, 
+    // and wait for both to finish. If either job fails, abort the other job.
     async function pollJobs() {
       try {
         await Promise.all([
