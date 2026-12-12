@@ -32,7 +32,7 @@ function startImageJob({ imageUrl }) {
             {
                 type: "image_generation",
                 action: "edit",
-                model: "gpt-image-1.5",
+                model: "gpt-image-2",
                 quality: "low",
                 size: "1024x1024",
                 output_format: "jpeg",

@@ -55,6 +55,7 @@ export function TransformedView() {
   const [beforeImage, setBeforeImage] = useState(SAMPLE_BEFORE_IMAGE);
   const [pageVisible, setPageVisible] = useState(false);
   const [resultVisible, setResultVisible] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const currentTipImage = tipImages[tipIndex];
 
@@ -90,6 +91,35 @@ export function TransformedView() {
       window.cancelAnimationFrame(secondFrame);
     };
   }, [result]);
+
+  async function downloadResult() {
+    if (!result) return;
+
+    try {
+      const response = await fetch(result);
+      if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+
+      const image = await response.blob();
+      const extension =
+        image.type === "image/png"
+          ? "png"
+          : image.type === "image/webp"
+            ? "webp"
+            : "jpg";
+      const imageUrl = URL.createObjectURL(image);
+      const link = document.createElement("a");
+      link.href = imageUrl;
+      link.download = `garden-design.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+      setDownloadError(null);
+    } catch (downloadFailure) {
+      console.error("Image download failed", downloadFailure);
+      setDownloadError("Unable to download the image. Please try again.");
+    }
+  }
 
   useEffect(() => {
     if (!loading) {
@@ -209,6 +239,7 @@ export function TransformedView() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  onClick={downloadResult}
                   className="inline-flex items-center gap-2 rounded-full border border-[#c9c3b4] bg-white px-4 py-2 font-inter text-sm font-medium text-[#1f321d]"
                 >
                   <svg
@@ -225,7 +256,7 @@ export function TransformedView() {
                     <path d="M8 10l4 4 4-4" />
                     <path d="M5 19h14" />
                   </svg>
-                  Download Plan
+                  Download Image
                 </button>
                 <Link
                   href="/"
@@ -234,6 +265,11 @@ export function TransformedView() {
                   Back to home
                 </Link>
               </div>
+              {downloadError ? (
+                <p role="alert" className="mt-2 text-sm text-red-700">
+                  {downloadError}
+                </p>
+              ) : null}
             </div>
             <GardenPlanPanel />
           </div>

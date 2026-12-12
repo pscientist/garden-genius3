@@ -40,6 +40,10 @@ async function generateSuggestions({ beforeImageBase64, mimeType, prompt, signal
     return response.output_text;
 }
 
+/**
+ * Edit the garden image using OpenAI's Image Edit API. 
+ * This function takes the original image buffer, a prompt for editing, the MIME type of the image, and an AbortSignal for cancellation. It returns the base64-encoded edited image.
+ */
 async function editGardenImage({beforeImageBuffer, prompt, mimeType, signal}) {
     const startTime = performance.now();
 
