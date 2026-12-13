@@ -72,7 +72,7 @@ export async function POST(request) {
     const notGardenResponse = await rejectIfNotGarden({
         beforeImageBase64,
         mimeType,
-        mapError: visualiseErrorResponse,
+        mapError: visualiseErrorResponse, // pass a callback function to map errors to user-friendly responses
     });
     if (notGardenResponse) return notGardenResponse;
 

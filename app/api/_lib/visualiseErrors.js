@@ -15,15 +15,15 @@ const billingCodes = new Set([
  * @returns 
  */
 export function visualiseErrorMessage(error) {
-    if (billingCodes.has(error?.code) || error?.type === "insufficient_quota") {
-        return "Transformations are temporarily unavailable.";
-    }
+    // if (billingCodes.has(error?.code) || error?.type === "insufficient_quota") {
+    //     return "Transformations are temporarily unavailable.";
+    // }
 
-    if (error?.status === 429 || ["rate_limit_exceeded", "rate_limit_error", "slow_down"].includes(error?.code)) {
-        return "Busy right now. Please try again shortly.";
-    }
+    // if (error?.status === 429 || ["rate_limit_exceeded", "rate_limit_error", "slow_down"].includes(error?.code)) {
+    //     return "Busy right now. Please try again shortly.";
+    // }
 
-    return null;
+    return error?.message || null;
 }
 
 /**
@@ -32,6 +32,7 @@ export function visualiseErrorMessage(error) {
  * @returns 
  */
 export function visualiseErrorResponse(error) {
-    const message = visualiseErrorMessage(error);
+    // const message = visualiseErrorMessage(error);
+    const message = error;
     return message ? new Response(message, { status: 429 }) : null;
 }

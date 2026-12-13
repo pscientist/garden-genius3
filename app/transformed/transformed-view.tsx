@@ -39,14 +39,17 @@ function getRandomTipIndex(excludeIndex?: number) {
   return allowedIndexes[randomPos];
 }
 
+let imageJobId: string | null = null;
+let textJobId: string | null = null;
+
 export function TransformedView() {
   const searchParams = useSearchParams();
-  const imageJobId = searchParams.get("image");
-  const textJobId = searchParams.get("tips");
-  const hasJobs = Boolean(imageJobId && textJobId);
+  // const imageJobId = searchParams.get("image");
+  // const textJobId = searchParams.get("tips");
+  // const hasJobs = Boolean(imageJobId && textJobId);
 
   const [result, setResult] = useState<string | null>(null);
-  const [loading, setLoading] = useState(hasJobs);
+  const [loading, setLoading] = useState(true);
   const [tipVisible, setTipVisible] = useState(false);
   const [tipsStarted, setTipsStarted] = useState(false);
   const [, setTextTips] = useState<string | null>(null);
@@ -56,8 +59,48 @@ export function TransformedView() {
   const [pageVisible, setPageVisible] = useState(false);
   const [resultVisible, setResultVisible] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const currentTipImage = tipImages[tipIndex];
+
+  useEffect(() => {
+    
+    async function handleTransform(file: File) {
+
+      const formData = new FormData();
+      
+      formData.append("image", file);
+
+      // validate the image uploaded and 
+      // Start the background jobs. This returns quickly with job ids.
+      const response = await fetch("/api/visualise", {
+        method: "POST",
+        body: formData,
+      });
+
+      // if not ok, then we check the error message
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Failure API call : ", response.status, errorText);
+        setError(
+          [422, 429, 504].includes(response.status)
+            ? errorText
+            : "Something went wrong. Please try again.",
+        );
+        return;  
+      }
+
+      const { imageJobId, textJobId } = await response.json();
+
+      if (!imageJobId || !textJobId) {
+        setError("Something went wrong. Please try again.");
+        return;
+      }
+    }
+    
+    handleTransform(readUploadedFile() as File);
+
+  }, []);
 
   useEffect(() => {
     setBeforeImage(readRememberedBeforeImage());

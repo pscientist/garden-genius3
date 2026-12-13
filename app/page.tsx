@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUploadPanel } from "@/components/ImageUploadPanel";
 import { ResultPanel } from "@/components/ResultPanel";
-import { handoffBeforeImage, rememberBeforeImage } from "@/lib/beforeImage";
-
+import { handoffBeforeImage, rememberBeforeImage, 
+  handoffUploadedFile } from "@/lib/beforeImage";
 
 export default function Visualizer()
 {
@@ -30,49 +30,54 @@ export default function Visualizer()
     }, [file]);
   
     async function handleSubmit() {
-      setError(null);
+      // setError(null);
   
       if (!file) return;
   
-      setSubmitting(true);
+      // setSubmitting(true);
   
-      const formData = new FormData();
-      formData.append("image", file);
-      void rememberBeforeImage(file);
+      // const formData = new FormData();
+      // formData.append("image", file);
+      // void rememberBeforeImage(file);
 
       try {
-        // Start the background jobs. This returns quickly with job ids.
-        const response = await fetch("/api/visualise", {
-          method: "POST",
-          body: formData,
-        });
+      //   // validate the image uploaded and 
+      //   // Start the background jobs. This returns quickly with job ids.
+      //   const response = await fetch("/api/visualise", {
+      //     method: "POST",
+      //     body: formData,
+      //   });
 
-        // if not ok, then we check the error message
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error("Failure API call : ", response.status, errorText);
-          setError(
-            [422, 429, 504].includes(response.status)
-              ? errorText
-              : "Something went wrong. Please try again.",
-          );
-          setSubmitting(false);
-          return;
-        }
+      //   // if not ok, then we check the error message
+      //   if (!response.ok) {
+      //     const errorText = await response.text();
+      //     console.error("Failure API call : ", response.status, errorText);
+      //     setError(
+      //       [422, 429, 504].includes(response.status)
+      //         ? errorText
+      //         : "Something went wrong. Please try again.",
+      //     );
+      //     setSubmitting(false);
+      //     return;  
+      //   }
 
-        const { imageJobId, textJobId } = await response.json();
+      //   const { imageJobId, textJobId } = await response.json();
 
-        if (!imageJobId || !textJobId) {
-          setError("Something went wrong. Please try again.");
-          setSubmitting(false);
-          return;
-        }
+      //   if (!imageJobId || !textJobId) {
+      //     setError("Something went wrong. Please try again.");
+      //     setSubmitting(false);
+      //     return;
+      //   }
 
-        setLeaving(true);
+      //   setLeaving(true);
         window.setTimeout(() => {
           handoffBeforeImage(file);
+          handoffUploadedFile(file);
+          rememberBeforeImage(file);// store in the session storage.
+
           router.push(
-            `/transformed?image=${encodeURIComponent(imageJobId)}&tips=${encodeURIComponent(textJobId)}`,
+            // `/transformed?image=${encodeURIComponent(imageJobId)}&tip js=${encodeURIComponent(textJobId)}`,
+            `/transformed`,
           );
         }, 300);
       } catch (submitError) {
