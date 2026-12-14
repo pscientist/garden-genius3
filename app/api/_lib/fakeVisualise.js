@@ -1,4 +1,7 @@
-const FAKE_WAIT_MS = 120000;
+const configuredWaitMs = Number(process.env.FAKE_WAIT_MS?.trim() || "120000");
+const FAKE_WAIT_MS = Number.isSafeInteger(configuredWaitMs) && configuredWaitMs >= 0
+  ? configuredWaitMs
+  : 120000;
 
 // In-memory clocks for the current dev server. A fresh Generate gets new ids.
 const jobs = new Map();

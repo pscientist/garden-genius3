@@ -6,14 +6,16 @@ export const SAMPLE_BEFORE_IMAGE = "/images/before_images/Sample_Before1.png";
 // transformed page needs its own object URL for the same file.
 let handoffUrl: string | null = null;
 
-let uploadedFile : File | null = null;
+let uploadedFile: File | null = null;
 
 export function handoffUploadedFile(file: File) {
   uploadedFile = file;
 }
 
-export function readUploadedFile() {
-  return uploadedFile;
+export function takeUploadedFile() {
+  const file = uploadedFile;
+  uploadedFile = null;
+  return file;
 }
 
 export function handoffBeforeImage(file: File) {

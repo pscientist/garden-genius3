@@ -182,7 +182,7 @@ export function ImageUploadPanel({
                   onClick={onSubmit}
                   className={`${primaryPillClasses} ${torchHoverOnSelf} pointer-events-auto px-6 py-2.5 text-base hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100`}
                 >
-                  {loading ? "Composing your garden..." : "Generate Garden"}
+                  {loading ? "Validating..." : "Generate Garden"}
                 </button>
               </div>
             )}

@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { BeforeAfterSlider } from "@/components/BeforeAfterSlider";
 import { GardenPlanPanel } from "@/components/GardenPlanPanel";
 import { ResultPanel } from "@/components/ResultPanel";
-import { readRememberedBeforeImage, SAMPLE_BEFORE_IMAGE } from "@/lib/beforeImage";
+import { readRememberedBeforeImage, SAMPLE_BEFORE_IMAGE, takeUploadedFile } from "@/lib/beforeImage";
 import { pollJob, PollTimeoutError, VisualiseUnavailableError } from "@/lib/pollJob";
 
 const pageWidth =
   "mx-auto w-[min(100%-2rem,72rem)] sm:w-[min(100%-3rem,72rem)] lg:w-[min(100%-4rem,72rem)]";
+
+const UPLOAD_MAX_EDGE = 1280; // max width or height of the uploaded image
+const UPLOAD_JPEG_QUALITY = 0.8;// keep 80% quality
 
 const tipImages = [
   "/images/tip_annual.png",
@@ -39,14 +41,77 @@ function getRandomTipIndex(excludeIndex?: number) {
   return allowedIndexes[randomPos];
 }
 
-let imageJobId: string | null = null;
-let textJobId: string | null = null;
+// Compress the image before uploading, to reduce bandwidth and speed up the visualisation.
+async function prepareUpload(file: File) {
+  const sourceUrl = URL.createObjectURL(file);
+
+  try {
+    const image = new Image();
+    image.src = sourceUrl;
+    // Wait for the image to load before drawing it to a canvas.
+    await image.decode();
+
+    // Scale the image down if it's larger than the maximum edge length, while preserving the aspect ratio.
+    const scale = Math.min(1, UPLOAD_MAX_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+
+    // Fill the canvas with white before drawing the image, so that transparent areas become white.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    // Draw the image to the canvas, scaled down if necessary.
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    // Convert the canvas to a JPEG blob, and only use it if it's smaller than the original file.
+    const compressed = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/jpeg", UPLOAD_JPEG_QUALITY);
+    });
+
+    // If the compressed image is larger than the original, or if compression failed, return the original file.
+    if (!compressed || compressed.type !== "image/jpeg" || compressed.size >= file.size) {
+      return file;
+    }
+
+    // Return a new File object with the compressed image, so that the original file name
+    //     and type are preserved.
+    return new File([compressed], "garden.jpg", { type: compressed.type });
+
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
+async function startVisualisation(file: File) {
+  const formData = new FormData();
+  formData.append("image", await prepareUpload(file));
+
+  const response = await fetch("/api/visualise", { method: "POST", body: formData });
+  if (!response.ok) {
+    const message = await response.text();
+    if ([422, 429, 504].includes(response.status) && message) {
+      throw new VisualiseUnavailableError(message);
+    }
+    throw new Error(`Visualisation request failed (${response.status})`);
+  }
+
+  const { imageJobId, textJobId } = await response.json();
+  if (typeof imageJobId !== "string" || !imageJobId ||
+      typeof textJobId !== "string" || !textJobId) {
+    throw new Error("Visualisation response is missing job IDs.");
+  }
+
+  return { imageJobId, textJobId };
+}
 
 export function TransformedView() {
-  const searchParams = useSearchParams();
-  // const imageJobId = searchParams.get("image");
-  // const textJobId = searchParams.get("tips");
-  // const hasJobs = Boolean(imageJobId && textJobId);
+  const [jobIds, setJobIds] = useState<{ imageJobId: string; textJobId: string } | null>(null);
+  const startRequest = useRef<Promise<{ imageJobId: string; textJobId: string }> | null>(null);
 
   const [result, setResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,50 +122,42 @@ export function TransformedView() {
   const [tipIndex, setTipIndex] = useState(() => getRandomTipIndex());
   const [beforeImage, setBeforeImage] = useState(SAMPLE_BEFORE_IMAGE);
   const [pageVisible, setPageVisible] = useState(false);
-  const [resultVisible, setResultVisible] = useState(false);
+  const [resultFadedIn, setResultFadedIn] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const currentTipImage = tipImages[tipIndex];
 
   useEffect(() => {
-    
-    async function handleTransform(file: File) {
+    if (jobIds) return;
 
-      const formData = new FormData();
-      
-      formData.append("image", file);
+    // Reuse the request when React runs the effect again in Strict Mode.
+    if (!startRequest.current) {
+      const file = takeUploadedFile();
+      startRequest.current = file
+        ? startVisualisation(file)
+        : Promise.reject(new VisualiseUnavailableError("Choose a photo to start a garden design."));
+    }
 
-      // validate the image uploaded and 
-      // Start the background jobs. This returns quickly with job ids.
-      const response = await fetch("/api/visualise", {
-        method: "POST",
-        body: formData,
-      });
-
-      // if not ok, then we check the error message
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Failure API call : ", response.status, errorText);
+    let ignore = false;
+    void startRequest.current
+      .then((startedJobIds) => {
+        if (!ignore) setJobIds(startedJobIds);
+      })
+      .catch((submitError) => {
+        if (ignore) return;
+        console.error("Visualisation failed to start", submitError);
         setError(
-          [422, 429, 504].includes(response.status)
-            ? errorText
+          submitError instanceof VisualiseUnavailableError
+            ? submitError.message
             : "Something went wrong. Please try again.",
         );
-        return;  
-      }
+        setLoading(false);
+      });
 
-      const { imageJobId, textJobId } = await response.json();
-
-      if (!imageJobId || !textJobId) {
-        setError("Something went wrong. Please try again.");
-        return;
-      }
-    }
-    
-    handleTransform(readUploadedFile() as File);
-
-  }, []);
+    return () => {
+      ignore = true;
+    };
+  }, [jobIds]);
 
   useEffect(() => {
     setBeforeImage(readRememberedBeforeImage());
@@ -118,15 +175,18 @@ export function TransformedView() {
     };
   }, []);
 
+  // Show the result after two animation frames to avoid a flash of the result image
+  // before the fade-in transition can start. This is especially noticeable in Safari.
   useEffect(() => {
     if (!result) {
-      setResultVisible(false);
+      setResultFadedIn(false);
       return;
     }
 
+    // Wait two animation frames before showing the result, so that the fade-in transition can start.
     let secondFrame = 0;
     const firstFrame = window.requestAnimationFrame(() => {
-      secondFrame = window.requestAnimationFrame(() => setResultVisible(true));
+      secondFrame = window.requestAnimationFrame(() => setResultFadedIn(true));
     });
 
     return () => {
@@ -164,6 +224,7 @@ export function TransformedView() {
     }
   }
 
+  // Show tips after a delay, and swap the tip image every 7 seconds.
   useEffect(() => {
     if (!loading) {
       setTipsStarted(false);
@@ -204,11 +265,11 @@ export function TransformedView() {
     };
   }, [loading]);
 
+  // Poll the jobs until they finish, and show the result when both jobs are done.
   useEffect(() => {
-    if (!imageJobId || !textJobId) return;
+    if (!jobIds) return;
 
-    const imageId = imageJobId;
-    const textId = textJobId;
+    const { imageJobId: imageId, textJobId: textId } = jobIds;
 
     // Ignore late results after leaving the page. Do not abort: pollJob
     // cancels the OpenAI job when its signal is aborted.
@@ -260,7 +321,7 @@ export function TransformedView() {
     return () => {
       ignore = true;
     };
-  }, [imageJobId, textJobId]);
+  }, [jobIds]);
 
   return (
     <div
@@ -269,9 +330,10 @@ export function TransformedView() {
       }`}
     >
       {error ? (
-        <p role="alert" className="mb-4 text-center font-inter text-sm leading-6 text-main-nav">
-          {error}
-        </p>
+        <div className="mb-4 text-center font-inter text-sm leading-6 text-main-nav">
+          <p role="alert">{error}</p>
+          {!result && <Link href="/" className="underline">Choose a photo</Link>}
+        </div>
       ) : null}
       {result ? (
         <>
@@ -281,7 +343,7 @@ export function TransformedView() {
 
           <div
             className={`result_wrapper grid items-start gap-6 transition-opacity duration-[1200ms] lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.85fr)] ${
-              resultVisible ? "opacity-100" : "opacity-0"
+              resultFadedIn ? "opacity-100" : "opacity-0"
             }`}
           >
             <div>
@@ -326,6 +388,11 @@ export function TransformedView() {
         </>
       ) : (
         <div className="mx-auto w-full max-w-3xl">
+          {loading && (
+            <p role="status" className="mb-4 text-center font-inter text-sm text-main-nav">
+              {jobIds ? "Creating your garden design…" : "Checking your photo…"}
+            </p>
+          )}
           <ResultPanel
             result={result}
             loading={loading}

@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUploadPanel } from "@/components/ImageUploadPanel";
 import { ResultPanel } from "@/components/ResultPanel";
-import { handoffBeforeImage, rememberBeforeImage, 
-  handoffUploadedFile } from "@/lib/beforeImage";
+import { handoffBeforeImage, handoffUploadedFile, rememberBeforeImage } from "@/lib/beforeImage";
 
 export default function Visualizer()
 {
@@ -14,7 +13,6 @@ export default function Visualizer()
     const [beforeImgUrl, setBeforeImgUrl] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [leaving, setLeaving] = useState(false);
 
     // Create the preview URL in an effect. A URL made during render gets revoked
     // by Strict Mode's extra cleanup, so the photo never appears in development.
@@ -29,66 +27,26 @@ export default function Visualizer()
       return () => URL.revokeObjectURL(url);
     }, [file]);
   
-    async function handleSubmit() {
-      // setError(null);
-  
-      if (!file) return;
-  
-      // setSubmitting(true);
-  
-      // const formData = new FormData();
-      // formData.append("image", file);
-      // void rememberBeforeImage(file);
+    function handleSubmit() {
+      if (!file || submitting) return;
+
+      setError(null);
+      setSubmitting(true);
 
       try {
-      //   // validate the image uploaded and 
-      //   // Start the background jobs. This returns quickly with job ids.
-      //   const response = await fetch("/api/visualise", {
-      //     method: "POST",
-      //     body: formData,
-      //   });
-
-      //   // if not ok, then we check the error message
-      //   if (!response.ok) {
-      //     const errorText = await response.text();
-      //     console.error("Failure API call : ", response.status, errorText);
-      //     setError(
-      //       [422, 429, 504].includes(response.status)
-      //         ? errorText
-      //         : "Something went wrong. Please try again.",
-      //     );
-      //     setSubmitting(false);
-      //     return;  
-      //   }
-
-      //   const { imageJobId, textJobId } = await response.json();
-
-      //   if (!imageJobId || !textJobId) {
-      //     setError("Something went wrong. Please try again.");
-      //     setSubmitting(false);
-      //     return;
-      //   }
-
-      //   setLeaving(true);
-        window.setTimeout(() => {
-          handoffBeforeImage(file);
-          handoffUploadedFile(file);
-          rememberBeforeImage(file);// store in the session storage.
-
-          router.push(
-            // `/transformed?image=${encodeURIComponent(imageJobId)}&tip js=${encodeURIComponent(textJobId)}`,
-            `/transformed`,
-          );
-        }, 300);
+        handoffBeforeImage(file);
+        handoffUploadedFile(file);
+        void rememberBeforeImage(file);
+        router.push("/transformed");
       } catch (submitError) {
-        console.error("Failure API call : ", submitError);
+        console.error("Photo handoff failed", submitError);
         setError("Something went wrong. Please try again.");
         setSubmitting(false);
       }
     }
-  
+
     return (
-        <div className={`transformation_wrapper mx-auto grid w-[min(100%-2rem,72rem)] flex-1 items-start gap-6 transition-opacity duration-300 sm:w-[min(100%-3rem,72rem)] md:grid-cols-2 lg:w-[min(100%-4rem,72rem)] ${leaving ? "opacity-0" : "opacity-100"}`}>
+        <div className="transformation_wrapper mx-auto grid w-[min(100%-2rem,72rem)] flex-1 items-start gap-6 sm:w-[min(100%-3rem,72rem)] md:grid-cols-2 lg:w-[min(100%-4rem,72rem)]">
             <ImageUploadPanel
             beforeImgUrl={beforeImgUrl}
             file={file}
