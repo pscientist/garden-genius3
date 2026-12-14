@@ -35,6 +35,7 @@ export function ImageUploadPanel({
   const inputId = useId();
   const usageId = useId();
   const [usage, setUsage] = useState<number | null>();
+  const [showApiStatus, setShowApiStatus] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,7 +46,10 @@ export function ImageUploadPanel({
         const { percentage } = await response.json();
         if (!controller.signal.aborted) setUsage(percentage);
       } catch {
-        if (!controller.signal.aborted) setUsage(null);
+        if (!controller.signal.aborted) {
+          setShowApiStatus(new URLSearchParams(window.location.search).get("api_status") === "1");
+          setUsage(null);
+        }
       }
     }
     void readUsage();
@@ -55,7 +59,7 @@ export function ImageUploadPanel({
   const usageLabel = usage === undefined
     ? "Checking usage…"
     : usage === null
-      ? "Usage temporarily unavailable"
+      ? showApiStatus ? "Usage temporarily unavailable" : null
       : usage >= 100
         ? "Monthly visualisation budget reached"
         : `${usage}% of this month’s visualisation budget used`;
@@ -132,7 +136,7 @@ export function ImageUploadPanel({
                     Upload your garden photo
                   </span>
                   <div className="relative z-20 flex max-w-full flex-col items-center gap-1 rounded-md bg-[#1f321d]/75 px-2 py-1 text-xs">
-                    <span id={usageId} role="status">{usageLabel}</span>
+                    {usageLabel && <span id={usageId} role="status">{usageLabel}</span>}
                     {typeof usage === "number" && (
                       <progress
                         aria-labelledby={usageId}
