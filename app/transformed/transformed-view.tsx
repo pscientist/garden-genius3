@@ -11,12 +11,11 @@ import { pollJob, PollTimeoutError, VisualiseUnavailableError } from "@/lib/poll
 const pageWidth =
   "mx-auto w-[min(100%-2rem,72rem)] sm:w-[min(100%-3rem,72rem)] lg:w-[min(100%-4rem,72rem)]";
 
-const UPLOAD_MAX_EDGE = 1280; // max width or height of the uploaded image
+const UPLOAD_MAX_EDGE = 640; // max width or height of the uploaded image
 const UPLOAD_JPEG_QUALITY = 0.8;// keep 80% quality
 
 const tipImages = [
-  "/images/tip_annual.png",
-  "/images/tip_autumn_leaves.png",
+  "/images/tip1_people.png",
   "/images/tip4_people.png",
   "/images/tip5_people.png",
   "/images/tip6_people.png",
@@ -27,19 +26,9 @@ const tipImages = [
   "/images/tip13_solar.png",
   "/images/tip14_gravel.png",
   "/images/tip15_people.jpeg",
+  "/images/tip_annual.png",
+  "/images/tip_autumn_leaves.png",
 ];
-
-function getRandomTipIndex(excludeIndex?: number) {
-  if (tipImages.length <= 1) return 0;
-
-  const allowedIndexes = Array.from({ length: tipImages.length }, (_, i) => i).filter(
-    (n) => n !== excludeIndex,
-  );
-
-  const randomPos = Math.floor(Math.random() * allowedIndexes.length);
-
-  return allowedIndexes[randomPos];
-}
 
 // Compress the image before uploading, to reduce bandwidth and speed up the visualisation.
 async function prepareUpload(file: File) {
@@ -119,7 +108,7 @@ export function TransformedView() {
   const [tipsStarted, setTipsStarted] = useState(false);
   const [, setTextTips] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tipIndex, setTipIndex] = useState(() => getRandomTipIndex());
+  const [tipIndex, setTipIndex] = useState(0);
   const [beforeImage, setBeforeImage] = useState(SAMPLE_BEFORE_IMAGE);
   const [pageVisible, setPageVisible] = useState(false);
   const [resultFadedIn, setResultFadedIn] = useState(false);
@@ -244,7 +233,7 @@ export function TransformedView() {
         setTipVisible(false);
 
         swapTimeoutId = window.setTimeout(() => {
-          setTipIndex((prevIndex) => getRandomTipIndex(prevIndex));
+            setTipIndex((prevIndex) => Math.min(prevIndex + 1, tipImages.length - 1));
           setTipVisible(true);
         }, 500); // 500ms fade in
 
